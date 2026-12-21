@@ -13,6 +13,18 @@ Toolbar 共五个按钮：**倒角 / 圆角 / 实体体检 / 模型清理 / 设�
 
 > 仓库：<https://github.com/ZHM030/su_oneclick_bevel>　·　直接下载：[`dist/su_oneclick_bevel.rbz`](dist/su_oneclick_bevel.rbz)（或到 [Releases](https://github.com/ZHM030/su_oneclick_bevel/releases) 下载当前版本）　·　许可：MIT
 
+## 截图
+
+**设置面板 · 截面预览**（2D 截面 / 3D 预览两个页签，拖动圆点即可调整距离 / 半径）
+
+<p align="center">
+  <img src="docs/screenshots/settings-preview.png" width="400" alt="设置面板：截面预览与参数设置">
+</p>
+
+| 工具栏 | 模型清理 |
+|:---:|:---:|
+| <img src="docs/screenshots/toolbar.png" width="240" alt="工具栏：倒角 / 圆角 / 实体体检 / 模型清理 / 设置"> | <img src="docs/screenshots/model-clean.png" width="345" alt="模型清理面板"> |
+
 ---
 
 ## 1. 安装
@@ -440,6 +452,7 @@ tools/
 ├── verify_geometry.py          几何公式数值复核（单边内核的典型场景）
 └── verify_corner.py            相交边组数值复核（封闭性 / 接缝共享 / 汇合点 / 半径过大拒绝）
 dist/su_oneclick_bevel.rbz      可直接安装的打包文件
+docs/screenshots/              README 与 Release 使用的界面截图（settings-preview / model-clean / toolbar）
 ```
 
 ### 二次开发
