@@ -1,0 +1,13 @@
+# 真机测试产生的日志、临时模型与截图（tools/live_*.rb 运行时生成）
+tools/*.log
+tools/probe_model.skp
+tools/probe_model.skp*
+tools/_t/
+*.skb
+
+# 系统 / 编辑器 / Python 缓存
+.DS_Store
+Thumbs.db
+desktop.ini
+__pycache__/
+*.pyc

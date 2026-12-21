@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>一键倒角 / 圆角 — 模型清理</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    font-size: 13px; color: #2b2b2b; background: #f4f4f4;
+    -webkit-user-select: none; user-select: none;
+  }
+  .page { display: flex; flex-direction: column; height: 100%; padding: 14px 16px 12px; }
+  h1 { font-size: 15px; margin: 0 0 2px 0; font-weight: 600; letter-spacing: .3px; }
+  .sub { color: #888; font-size: 11px; margin-bottom: 10px; }
+  .card { background: #fff; border: 1px solid #dcdcdc; border-radius: 4px; padding: 10px 12px; margin-bottom: 10px; }
+  .check { display: flex; align-items: flex-start; margin-bottom: 9px; cursor: pointer; }
+  .check:last-child { margin-bottom: 0; }
+  .check input { margin: 2px 7px 0 0; }
+  .check .t { line-height: 1.35; }
+  .check .d { color: #999; font-size: 11px; display: block; margin-top: 1px; }
+  .hint { color: #777; font-size: 11px; line-height: 1.55; background: #eef3f8; border: 1px solid #d6e2ee; border-radius: 4px; padding: 8px 10px; margin-bottom: 10px; }
+  .hint b { color: #2b6cb0; }
+  .footer { margin-top: auto; display: flex; align-items: center; padding-top: 10px; }
+  button.main {
+    padding: 8px 20px; border: none; border-radius: 4px; background: #2b6cb0; color: #fff;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  button.main:hover { background: #255c96; }
+  button.ghost {
+    padding: 8px 14px; border: 1px solid #c8c8c8; border-radius: 4px; background: #fff;
+    color: #555; font-size: 13px; cursor: pointer; margin-left: auto;
+  }
+  button.ghost:hover { background: #f0f0f0; }
+  #toast {
+    position: fixed; left: 50%; bottom: 66px; transform: translateX(-50%);
+    background: rgba(38,38,38,.9); color: #fff; padding: 7px 14px; border-radius: 4px;
+    font-size: 12px; opacity: 0; transition: opacity .18s; pointer-events: none;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>模型清理</h1>
+  <div class="sub" id="version">SU One-Click Bevel</div>
+
+  <div class="card">
+    <label class="check"><input type="checkbox" id="clean_unused">
+      <span class="t">清理未使用资源
+        <span class="d">没有用到的材质、图层（标记）与组件定义，减小文件体积</span>
+      </span>
+    </label>
+    <label class="check"><input type="checkbox" id="clean_loose">
+      <span class="t">删除孤立线段 / 孤立点
+        <span class="d">不属于任何面的悬空线，以及没有任何边相连的顶点</span>
+      </span>
+    </label>
+    <label class="check"><input type="checkbox" id="clean_duplicates">
+      <span class="t">删除重复面 / 重叠面 / 退化面
+        <span class="d">完全重合或被覆盖的共面面、面积接近 0 的碎面（3D 打印切片常见报错来源）</span>
+      </span>
+    </label>
+    <label class="check"><input type="checkbox" id="clean_coplanar">
+      <span class="t">合并共面分割线
+        <span class="d">把同一平面上被多余线条割开的相邻面合并，减少面数与切片三角数（跳过圆角 / 曲面 / 曲线边）</span>
+      </span>
+    </label>
+    <label class="check"><input type="checkbox" id="clean_hidden">
+      <span class="t">删除隐藏的孤立对象
+        <span class="d">被隐藏的组 / 组件 / 图片与隐藏的孤立线；属于面的隐藏边、隐藏面只统计不删除（删了会破面）</span>
+      </span>
+    </label>
+  </div>
+
+  <div class="hint" id="model-hint">作用范围：<b>整个模型</b>（顶层与所有组 / 组件定义）。清理在一个撤销步骤内完成，可用 Ctrl+Z 一步还原。</div>
+
+  <div class="footer">
+    <button class="main" id="btn-apply">开始清理</button>
+    <button class="ghost" id="btn-close">取消</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+var CleanUI = (function () {
+  var KEYS = ['clean_unused', 'clean_loose', 'clean_duplicates', 'clean_coplanar', 'clean_hidden'];
+
+  function $(id) { return document.getElementById(id); }
+
+  function collect() {
+    var data = {};
+    for (var i = 0; i < KEYS.length; i++) {
+      data[KEYS[i]] = $(KEYS[i]).checked;
+    }
+    return data;
+  }
+
+  function toast(message) {
+    var el = $('toast');
+    el.textContent = message;
+    el.className = 'show';
+    setTimeout(function () { el.className = ''; }, 1600);
+  }
+
+  function init(payload) {
+    var cfg = (payload && payload.config) ? payload.config : {};
+    $('version').textContent = 'SU One-Click Bevel v' + ((payload && payload.version) || '');
+    for (var i = 0; i < KEYS.length; i++) {
+      $(KEYS[i]).checked = !!cfg[KEYS[i]];
+    }
+    var m = payload ? payload.model : null;
+    if (m) {
+      $('model-hint').innerHTML = '当前模型：<b>' + m.faces + '</b> 个面 / <b>' + m.definitions +
+        '</b> 个定义 / <b>' + m.materials + '</b> 个材质 / <b>' + m.layers +
+        '</b> 个图层。<br>清理范围：整个模型（顶层与所有组 / 组件定义），可 Ctrl+Z 一步撤销。';
+    }
+    $('btn-apply').onclick = function () {
+      sketchup.apply(JSON.stringify(collect()));
+    };
+    $('btn-close').onclick = function () { sketchup.close(); };
+    document.addEventListener('keydown', function (event) {
+      if (event.keyCode === 13) { $('btn-apply').click(); }
+      if (event.keyCode === 27) { sketchup.close(); }
+    });
+  }
+
+  return { init: init, toast: toast, collect: collect };
+})();
+
+document.addEventListener('DOMContentLoaded', function () {
+  if (typeof sketchup !== 'undefined' && sketchup.ready) {
+    sketchup.ready();
+    return;
+  }
+  // 浏览器预览模式（不在 SketchUp 内）
+  CleanUI.init({
+    config: { clean_unused: true, clean_loose: true, clean_duplicates: true, clean_coplanar: true, clean_hidden: false },
+    model: { faces: 128, definitions: 6, materials: 4, layers: 3 },
+    version: '1.1.3'
+  });
+  document.getElementById('btn-apply').onclick = function () { CleanUI.toast('预览模式：请在 SketchUp 内执行'); };
+  document.getElementById('btn-close').onclick = function () {};
+});
+</script>
+</body>
+</html>

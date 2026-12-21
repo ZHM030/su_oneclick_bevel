@@ -1,0 +1,6 @@
+# 文本文件统一以 LF 存储与检出，避免 Windows / macOS 换行差异
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.rbz binary
+*.skp binary
